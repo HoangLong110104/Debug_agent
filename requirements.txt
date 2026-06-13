@@ -1,0 +1,8 @@
+streamlit
+gitpython
+beautifulsoup4
+requests
+psycopg2-binary
+numpy
+pgvector
+sentence-transformers

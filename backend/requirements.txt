@@ -1,0 +1,3 @@
+flask
+# Optional: flask-cors if you prefer to use the extension
+# flask-cors
