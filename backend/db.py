@@ -1,65 +1,47 @@
-import psycopg2
-from pgvector.psycopg2 import register_vector
+import os
+import sqlite3
 
-conn = psycopg2.connect(
-    dbname="postgres",
-    user="postgres",
-    password="11012004",
-    host="localhost",
-    port=5432
+DEFAULT_CHUNKS_DB = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "debug_chunks.db")
 )
 
-cursor = conn.cursor()
 
-# Ensure the pgvector adapter is registered on import so lists are adapted to vector
-try:
-    register_vector(conn)
-except Exception:
-    # init_db will create extension if missing; ignore errors here
-    pass
+def get_chunks_db_path() -> str:
+    return os.getenv("CHUNKS_DB_PATH", DEFAULT_CHUNKS_DB)
+
+
+conn = sqlite3.connect(get_chunks_db_path(), check_same_thread=False)
+cursor = conn.cursor()
 
 
 def init_db():
-    cursor.execute("""
-    CREATE EXTENSION IF NOT EXISTS vector;
-    """)
-
-    register_vector(conn)
-
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS code_chunks (
-        id SERIAL PRIMARY KEY,
-        repo TEXT,
-        file TEXT,
-        function TEXT,
-        start_line INT,
-        end_line INT,
-        code TEXT,
-        embedding vector(1536)
-    );
-    """)
-
-    cursor.execute("""
-    SELECT data_type, udt_name
-    FROM information_schema.columns
-    WHERE table_name = 'code_chunks'
-      AND column_name = 'embedding'
-    """)
-
-    column = cursor.fetchone()
-    if column and column[1] != 'vector':
-        cursor.execute("""
-        ALTER TABLE code_chunks
-        ALTER COLUMN embedding TYPE vector(1536)
-        USING embedding::vector;
-        """)
-
+    cursor.execute(
+        """
+        CREATE TABLE IF NOT EXISTS code_chunks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            repo TEXT,
+            file TEXT,
+            function TEXT,
+            start_line INTEGER,
+            end_line INTEGER,
+            code TEXT,
+            embedding TEXT
+        );
+        """
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_code_chunks_repo ON code_chunks(repo);"
+    )
     conn.commit()
+
 
 def delete_repo(repo_name):
-    cursor.execute("""
-        DELETE FROM code_chunks
-        WHERE repo = %s
-    """, (repo_name,))
-
+    init_db()
+    cursor.execute(
+        "DELETE FROM code_chunks WHERE repo = ?",
+        (repo_name,),
+    )
     conn.commit()
+
+
+init_db()

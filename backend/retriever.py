@@ -1,3 +1,5 @@
+import json
+import math
 import os
 import re
 import requests
@@ -283,53 +285,88 @@ def embed(text):
         ) from exc
 
 
+def _cosine_distance(vec_a, vec_b):
+    if not vec_a or not vec_b:
+        return 1.0
+    n = min(len(vec_a), len(vec_b))
+    dot = sum(vec_a[i] * vec_b[i] for i in range(n))
+    norm_a = math.sqrt(sum(vec_a[i] * vec_a[i] for i in range(n)))
+    norm_b = math.sqrt(sum(vec_b[i] * vec_b[i] for i in range(n)))
+    if norm_a == 0.0 or norm_b == 0.0:
+        return 1.0
+    return max(0.0, 1.0 - (dot / (norm_a * norm_b)))
+
+
 def retrieve(error_text, parsed, repo, top_k=5, search_k=None):
     query_emb = embed(error_text)
     search_k = search_k or max(top_k * 4, 12)
 
     # If user provided exact file+line, return code chunks that cover that line.
     if parsed and parsed.get("file") and parsed.get("line"):
-        cursor.execute("""
-            SELECT file, function, code
+        cursor.execute(
+            """
+            SELECT file, function, code, start_line, end_line
             FROM code_chunks
-            WHERE repo = %s
-              AND file ILIKE %s
-              AND start_line <= %s
-              AND end_line >= %s
-            LIMIT %s
-                """, (repo, f"%{parsed['file']}%", parsed["line"], parsed["line"], top_k))
+            WHERE repo = ?
+              AND LOWER(file) LIKE LOWER(?)
+              AND start_line <= ?
+              AND end_line >= ?
+            LIMIT ?
+            """,
+            (repo, f"%{parsed['file']}%", parsed["line"], parsed["line"], top_k),
+        )
 
         rows = cursor.fetchall()
         if rows:
-            candidates = [{"file": r[0], "function": r[1], "code": r[2], "score": None} for r in rows]
+            candidates = [
+                {"file": r[0], "function": r[1], "code": r[2], "start_line": r[3], "end_line": r[4], "score": None}
+                for r in rows
+            ]
             return _rerank_candidates(error_text, candidates, parsed=parsed, repo=repo)[:top_k]
 
-    # If user provided a file name only, restrict search to that file and rank by vector distance.
+    # If user provided a file name only, restrict search to that file and rank by cosine distance.
     if parsed and parsed.get("file") and not parsed.get("line"):
-        cursor.execute("""
-            SELECT file, function, code, embedding <=> %s::vector AS score
+        cursor.execute(
+            """
+            SELECT file, function, code, start_line, end_line, embedding
             FROM code_chunks
-            WHERE repo = %s
-              AND file ILIKE %s
-            ORDER BY score
-            LIMIT %s
-        """, (query_emb, repo, f"%{parsed['file']}%", search_k))
+            WHERE repo = ?
+              AND LOWER(file) LIKE LOWER(?)
+            """,
+            (repo, f"%{parsed['file']}%"),
+        )
         rows = cursor.fetchall()
-        candidates = [{"file": r[0], "function": r[1], "code": r[2], "score": r[3]} for r in rows]
-        return _rerank_candidates(error_text, candidates, parsed=parsed, repo=repo)[:top_k]
+        scored = []
+        for f_path, func, code, s_line, e_line, emb_json in rows:
+            try:
+                emb = json.loads(emb_json) if emb_json else []
+            except Exception:
+                emb = []
+            dist = _cosine_distance(query_emb, emb)
+            scored.append({"file": f_path, "function": func, "code": code, "start_line": s_line, "end_line": e_line, "score": dist})
+        scored.sort(key=lambda x: x["score"])
+        return _rerank_candidates(error_text, scored[:search_k], parsed=parsed, repo=repo)[:top_k]
 
-    # Default: global vector search across repo
-    cursor.execute("""
-        SELECT file, function, code, embedding <=> %s::vector AS score
+    # Default: global vector search across repo in SQLite
+    cursor.execute(
+        """
+        SELECT file, function, code, start_line, end_line, embedding
         FROM code_chunks
-        WHERE repo = %s
-        ORDER BY score
-        LIMIT %s
-    """, (query_emb, repo, search_k))
-
+        WHERE repo = ?
+        """,
+        (repo,),
+    )
     rows = cursor.fetchall()
-    candidates = [{"file": r[0], "function": r[1], "code": r[2], "score": r[3]} for r in rows]
-    return _rerank_candidates(error_text, candidates, parsed=parsed, repo=repo)[:top_k]
+    scored = []
+    for f_path, func, code, s_line, e_line, emb_json in rows:
+        try:
+            emb = json.loads(emb_json) if emb_json else []
+        except Exception:
+            emb = []
+        dist = _cosine_distance(query_emb, emb)
+        scored.append({"file": f_path, "function": func, "code": code, "start_line": s_line, "end_line": e_line, "score": dist})
+    scored.sort(key=lambda x: x["score"])
+    return _rerank_candidates(error_text, scored[:search_k], parsed=parsed, repo=repo)[:top_k]
 
 
 def _parse_stack_trace(text):

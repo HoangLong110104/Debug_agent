@@ -40,8 +40,8 @@ class RetrievalAdapter:
         return self.commit_sha != indexed_commit_sha
 
     def retrieve(self, query: str, repository_id: str, top_k: int = 5) -> list[RetrievedEvidence]:
-        # 1. Try existing pgvector + reranker pipeline when explicitly enabled
-        if os.getenv("ENABLE_LEGACY_PGVECTOR", "0") == "1":
+        # 1. Try SQLite code_chunks + reranker pipeline when chunks exist
+        if os.getenv("ENABLE_SQLITE_CHUNKS", "1") == "1":
             try:
                 import retriever  # existing module in backend/
                 from parser import normalize_error

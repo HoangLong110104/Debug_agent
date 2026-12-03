@@ -9,7 +9,7 @@ init_db()
 
 st.set_page_config(page_title="AI Debugger", layout="wide")
 
-st.title("🧠 AI Debugger (RAG + Postgres)")
+st.title("🧠 AI Debugger (RAG + SQLite)")
 st.markdown("Debug lỗi từ **GitHub repo / local project**")
 
 # =========================
@@ -113,7 +113,7 @@ show_debug = st.checkbox("Show debug info")
 
 if show_debug:
     st.info("""
-    - Ingest: parse code → lưu PostgreSQL
+    - Ingest: parse code → lưu SQLite
     - Debug: parse error → retrieve → LLM
     - Delete: xoá toàn bộ data repo khỏi DB
     """)
@@ -123,4 +123,4 @@ if show_debug:
 # =========================
 
 st.markdown("---")
-st.caption("🚀 AI Debugger - RAG System (PostgreSQL + GPT-5-mini)")
+st.caption("🚀 AI Debugger - RAG System (SQLite + Qwen2.5)")

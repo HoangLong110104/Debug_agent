@@ -1,7 +1,8 @@
+import json
 import os
 import ast
 from retriever import embed
-from db import cursor, conn
+from db import cursor, conn, init_db
 
 
 TEXT_EXTENSIONS = {
@@ -106,21 +107,26 @@ def load_repo(folder):
 
 
 def insert_chunks(chunks, repo):
+    init_db()
     for c in chunks:
         emb = embed(c["code"])
+        emb_json = json.dumps(list(emb) if hasattr(emb, "__iter__") else emb)
 
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT INTO code_chunks
             (repo, file, function, start_line, end_line, code, embedding)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-        """, (
-            repo,
-            c["file"],
-            c["function"],
-            c["start_line"],
-            c["end_line"],
-            c["code"],
-            emb
-        ))
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                repo,
+                c["file"],
+                c["function"],
+                c["start_line"],
+                c["end_line"],
+                c["code"],
+                emb_json,
+            ),
+        )
 
     conn.commit()
