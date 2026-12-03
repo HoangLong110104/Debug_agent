@@ -22,3 +22,25 @@ header h1{margin:0 0 12px}
 .input-actions button{padding:8px 12px}
 .ghost-button{margin-left:auto;padding:8px 12px;border:1px solid #d7dce3;background:#fff;border-radius:8px;cursor:pointer}
 .ghost-button:disabled{opacity:0.6;cursor:not-allowed}
+
+/* Agent Harness v2.0 Dashboard */
+.harness-dashboard { display: flex; flex-direction: column; gap: 16px; }
+.task-form, .panel { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; color: #e6edf3; }
+.task-form label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 13px; }
+.task-form input, .task-form select, .task-form textarea { background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 8px; }
+.form-row { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+.panel-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.actions { display: flex; gap: 8px; }
+.danger-btn { background: #da3633; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; }
+.badge { padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; background: #30363d; }
+.badge.ver-verified { background: #238636; }
+.badge.ver-likely { background: #9e6a03; }
+.badge.ver-unverified { background: #6e7681; }
+.timeline-list { max-height: 220px; overflow-y: auto; font-size: 12px; padding-left: 16px; }
+.split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hypo-card, .evidence-card, .exec-card { background: #0d1117; border: 1px solid #30363d; border-radius: 6px; padding: 10px; margin-bottom: 8px; }
+.hypo-card { cursor: pointer; }
+.hypo-card.active { border-color: #58a6ff; }
+.citation-chip { background: #1f6feb33; border: 1px solid #1f6feb; padding: 4px 8px; border-radius: 4px; font-size: 12px; margin-bottom: 6px; }
+.metrics-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.metrics-table th, .metrics-table td { border: 1px solid #30363d; padding: 6px 8px; text-align: left; }
